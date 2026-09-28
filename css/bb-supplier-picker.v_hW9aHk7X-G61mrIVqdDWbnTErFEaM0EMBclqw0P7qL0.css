@@ -1,0 +1,305 @@
+/* ------------------------------------------------------------------------
+   BinBook Axiom — shared party picker (suppliers today, customers next).
+   One look for every "search a supplier" field: GRN, Purchase Orders,
+   Supplier Payments. Markup is produced by /js/bb-supplier-picker.js —
+   do not hand-build rows in a view.
+   ------------------------------------------------------------------------ */
+
+/* ---- the field itself (input gets wrapped by the script) ---------------- */
+.bbsp-field { position: relative; display: block; width: 100%; }
+
+.bbsp-field > input {
+    width: 100%;
+    padding-left: 36px !important;
+    padding-right: 34px !important;
+    text-overflow: ellipsis;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+}
+
+.bbsp-field > input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .13);
+}
+
+.bbsp-ic,
+.bbsp-clear {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.bbsp-ic { left: 12px; }
+
+.bbsp-clear {
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 12px;
+    cursor: pointer;
+    pointer-events: auto;
+    padding: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .12s, background .12s, color .12s;
+}
+
+.bbsp-field.is-picked .bbsp-clear,
+.bbsp-field.is-dirty .bbsp-clear { opacity: 1; visibility: visible; }
+.bbsp-clear:hover { background: #fee2e2; color: #b91c1c; }
+
+/* A chosen supplier reads as settled, not as a half-typed search. Border + tick
+   only — never repaint the background, or the field stops matching its host form
+   (the Nanking GRN screen paints every input cream). */
+.bbsp-field.is-picked > input { font-weight: 600; color: #0f172a; border-color: #86efac; }
+.bbsp-field.is-picked .bbsp-ic { color: #16a34a; }
+
+/* ---- the popup --------------------------------------------------------- */
+.bbsp-pop {
+    position: absolute;
+    /* The supplier field often sits in a narrow form column; the panel is a
+       reading surface, so it takes the width it needs and the script nudges it
+       back inside the viewport when that would overflow. */
+    left: 0;
+    right: auto;
+    min-width: 100%;
+    width: 540px;
+    max-width: calc(100vw - 32px);
+    top: calc(100% + 6px);
+    z-index: 1200;
+    display: none;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 26px 50px -22px rgba(15, 23, 42, .45), 0 2px 6px rgba(15, 23, 42, .06);
+    overflow: hidden;
+}
+
+.bbsp-pop.is-open {
+    display: block;
+    animation: bbspIn .13s ease-out;
+}
+
+@keyframes bbspIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.bbsp-head {
+    display: flex;
+    white-space: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #64748b;
+    letter-spacing: .02em;
+}
+
+.bbsp-head b { color: #0f172a; font-weight: 700; }
+.bbsp-keys { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.bbsp-keys kbd {
+    font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 3px 4px;
+    color: #475569;
+}
+
+.bbsp-list {
+    max-height: 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.bbsp-list::-webkit-scrollbar { width: 9px; }
+.bbsp-list::-webkit-scrollbar-thumb { background: #cbd5e1; border: 2px solid #fff; border-radius: 6px; }
+.bbsp-list::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ---- a row ------------------------------------------------------------- */
+.bbsp-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 11px;
+    padding: 9px 12px;
+    border-top: 1px solid #f1f5f9;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 0 #2563eb;
+    transition: background .1s, box-shadow .1s;
+}
+
+.bbsp-row:first-child { border-top: none; }
+
+.bbsp-row.is-active {
+    background: linear-gradient(90deg, #eff6ff, #fbfdff 70%);
+    box-shadow: inset 3px 0 0 0 #2563eb;
+}
+
+.bbsp-av {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    color: hsl(var(--h) 58% 34%);
+    background: hsl(var(--h) 88% 95%);
+    border: 1px solid hsl(var(--h) 70% 88%);
+}
+
+.bbsp-main { min-width: 0; }
+
+.bbsp-name {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bbsp-code {
+    font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #64748b;
+    background: #f1f5f9;
+    border-radius: 5px;
+    padding: 2px 5px;
+    margin-left: 6px;
+    vertical-align: 1px;
+}
+
+.bbsp-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 9px;
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.35;
+}
+
+.bbsp-m { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.bbsp-m > i { font-size: 11px; color: #94a3b8; flex: none; }
+.bbsp-m > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbsp-m-empty { color: #cbd5e1; font-style: italic; }
+
+.bbsp-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.bbsp-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    border-radius: 999px;
+    padding: 2px 8px;
+    color: hsl(var(--gh) 60% 34%);
+    background: hsl(var(--gh) 85% 96%);
+    border: 1px solid hsl(var(--gh) 70% 88%);
+}
+
+.bbsp-bal {
+    font: 700 12px/1.15 inherit;
+    font-variant-numeric: tabular-nums;
+    border-radius: 7px;
+    padding: 3px 7px;
+}
+
+.bbsp-bal small {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    opacity: .75;
+    margin-top: 1px;
+}
+
+.bbsp-bal-due     { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; }
+.bbsp-bal-advance { color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; }
+
+.bbsp-row mark {
+    background: #fde68a;
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+}
+
+/* ---- empty state + footer ---------------------------------------------- */
+.bbsp-empty {
+    padding: 22px 16px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.bbsp-empty i { display: block; font-size: 22px; margin-bottom: 6px; color: #cbd5e1; }
+.bbsp-empty b { color: #475569; }
+
+.bbsp-foot {
+    display: flex;
+    line-height: 1.35;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+
+.bbsp-add {
+    display: inline-flex;
+    white-space: nowrap;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 7px;
+    padding: 4px 9px;
+    cursor: pointer;
+}
+
+.bbsp-add:hover { background: #dcfce7; }
+
+@media (max-width: 640px) {
+    .bbsp-row { grid-template-columns: 30px minmax(0, 1fr); row-gap: 6px; }
+    .bbsp-av { width: 30px; height: 30px; border-radius: 9px; }
+    .bbsp-right { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
+    .bbsp-keys { display: none; }
+}
