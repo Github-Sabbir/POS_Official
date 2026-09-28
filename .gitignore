@@ -1,0 +1,13 @@
+# IDE Settings (Optional but recommended)
+.idea/
+.vscode/
+
+# Third-party dependencies
+/node_modules
+/vendor
+
+# Environment configurations
+.env
+.env.backup
+.env.production
+auth.json
